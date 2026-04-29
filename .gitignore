@@ -3,6 +3,3 @@ data/
 
 # Ignore vector database
 rag/vector_store/
-
-# Ignore Gradio app
-app/gradio_app.py
