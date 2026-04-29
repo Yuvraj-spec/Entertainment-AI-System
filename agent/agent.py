@@ -1,24 +1,18 @@
-from agent.planner import plan_task
-from agent.tools import generate_scene_tool
-from agent.evaluator import evaluate_output
-from config.settings import MAX_RETRIES
+from rag.retrieval import retrieve
+from agent.title_generator import generate_title
+from agent.planner import create_plan
 
 
-def run_agent(user_input):
+def run_agent(genre, date):
 
-    plan = plan_task(user_input)
+    scenes = retrieve(genre, k=3)
 
-    for attempt in range(MAX_RETRIES):
-        
-        print(f"Agent attempt: {attempt+1}")
-        
-        result = generate_scene_tool(plan["query"])
-        
-        is_valid, processed = evaluate_output(result)
-        
-        if is_valid:
-            return processed
-        
-        print("Retrying due to:", processed)
+    best_scene = scenes[0]   # top-ranked
+    title = generate_title(best_scene)
+    plan = create_plan(title, date)
 
-    return result
+    return {
+        "title": title,
+        "plan": plan,
+        "context": best_scene
+    }

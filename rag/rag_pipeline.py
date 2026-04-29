@@ -1,29 +1,35 @@
 from rag.retrieval import hybrid_search
-from rag.generator import generate_scene_output
+from rag.generator import generate_title, generate_plan, generate_scene
 
 
-def generate_scene(query: str):
+def run_pipeline(user_input, date):
+    print("Step 1: Retrieval...")
 
-    print("Step 1: Retrieval started...")
-    scenes = hybrid_search(query, k=3)
-    print("Step 1: Retrieval done")
+    results = hybrid_search(user_input, k=5)
 
-    if not scenes:
-        return "No relevant scenes found."
+    if not results:
+        return {
+            "title": "No Result",
+            "plan": "No plan available",
+            "scene": "No scene generated"
+        }
 
-    print("Step 2: Generation started...")
-    result = generate_scene_output(query, scenes)
-    print("Step 2: Generation done")
+    # 🔥 CRITICAL FIX → choose best scene ONLY
+    best_scene = results[0]
 
-    return result
+    print("Step 2: Title generation...")
+    title = generate_title(user_input)
+
+    print("Step 3: Planning...")
+    plan = generate_plan(title, date)
+
+    return {
+        "title": title,
+        "plan": plan,
+        "best_scene": best_scene
+    }
 
 
-if __name__ == "__main__":
-    print("Program started")
-
-    query = "Two strangers meet in a bar and a misunderstanding leads to a fight."
-    
-    output = generate_scene(query)
-
-    print("\n=== GENERATED SCENE ===\n")
-    print(output)
+def generate_final_scene(user_input, best_scene):
+    print("Step 4: Scene generation...")
+    return generate_scene(user_input, best_scene)

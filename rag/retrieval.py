@@ -3,70 +3,50 @@ from rank_bm25 import BM25Okapi
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 
-
-# Load scenes
-with open("data/processed/moviesum_scene_chunks.json", "r", encoding="utf-8") as f:
-    scenes = json.load(f)
-
-texts = [scene["text"] for scene in scenes]
-
-# Tokenize for BM25
-tokenized_corpus = [t.split() for t in texts]
-
-bm25 = BM25Okapi(tokenized_corpus)
+DATA_PATH = "data/processed/moviesum_scene_chunks.json"
+CHROMA_PATH = "rag/vector_store/chroma_db"
 
 
-# Load embedding model
-embedding_model = HuggingFaceEmbeddings(
-    model_name="sentence-transformers/all-MiniLM-L6-v2"
-)
+def load_data():
+    with open(DATA_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 
-# Load vector database
-vector_db = Chroma(
-    persist_directory="rag/vector_store/chroma_db",
-    embedding_function=embedding_model
-)
+def build_bm25(texts):
+    tokenized = [t.lower().split() for t in texts]
+    return BM25Okapi(tokenized)
 
 
-def hybrid_search(query, k=3):
+def get_vector_db():
+    embedding_model = HuggingFaceEmbeddings(
+        model_name="sentence-transformers/all-MiniLM-L6-v2"
+    )
 
-    # Vector search
+    return Chroma(
+        persist_directory=CHROMA_PATH,
+        embedding_function=embedding_model
+    )
+
+
+def hybrid_search(query, k=5):
+    scenes = load_data()
+    texts = [s["text"] for s in scenes]
+
+    bm25 = build_bm25(texts)
+    vector_db = get_vector_db()
+
+    # BM25
+    tokenized_query = query.lower().split()
+    scores = bm25.get_scores(tokenized_query)
+
+    bm25_idx = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:k]
+    bm25_results = [texts[i] for i in bm25_idx]
+
+    # Vector
     vector_results = vector_db.similarity_search(query, k=k)
+    vector_texts = [doc.page_content for doc in vector_results]
 
-    # BM25 search
-    tokenized_query = query.split()
-    bm25_scores = bm25.get_scores(tokenized_query)
+    # Merge + deduplicate
+    combined = list(dict.fromkeys(vector_texts + bm25_results))
 
-    top_bm25_idx = sorted(
-        range(len(bm25_scores)),
-        key=lambda i: bm25_scores[i],
-        reverse=True
-    )[:k]
-
-    bm25_results = [texts[i] for i in top_bm25_idx]
-
-    # Merge results
-    combined = []
-
-    for r in vector_results:
-        combined.append(r.page_content)
-
-    for r in bm25_results:
-        combined.append(r)
-
-    # Remove duplicates
-    unique = list(dict.fromkeys(combined))
-
-    return unique[:k]
-
-
-if __name__ == "__main__":
-
-    query = "fight scene in a bar"
-
-    results = hybrid_search(query)
-
-    for r in results:
-        print("\n--- SCENE ---\n")
-        print(r[:400])
+    return combined[:k]

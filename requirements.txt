@@ -1,0 +1,4 @@
+gradio
+langchain
+langchain-ollama
+rank_bm25

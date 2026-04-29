@@ -1,48 +1,65 @@
-from rag.retrieval import hybrid_search
 from langchain_ollama import OllamaLLM
 
-llm = OllamaLLM(
-    model="tinyllama",
-    temperature=0.7
-)
+llm = OllamaLLM(model="tinyllama")
 
-def generate_scene_output(user_prompt, retrieved_scenes):
 
-    # Use top 3 scenes
-    context = "\n\n".join([scene[:300] for scene in retrieved_scenes[:1]])
-
+# ---------- TITLE ----------
+def generate_title(user_input):
     prompt = f"""
-You are a professional screenplay writer.
+You are a movie title generator.
 
-Your task:
-Write ONE short screenplay scene.
+Create a short, catchy movie title (max 4 words).
 
-STRICT RULES:
-- ONLY output the scene (no explanations)
-- DO NOT repeat the instructions
-- DO NOT include the word "Context"
-- DO NOT generate multiple scenes
-- Max 12 lines total
-- Stop after one scene
+Theme: {user_input}
 
-FORMAT:
-INT. LOCATION - TIME
-Action line
-CHARACTER: Dialogue
-
-Reference scenes:
-{context}
-
-User request:
-{user_prompt}
-
-Output ONLY the final scene:
+Rules:
+- Only return the title
+- No explanation
 """
 
-    response = llm.invoke(prompt)
+    return llm.invoke(prompt).strip()
 
-    # Trim to ~12 lines
-    lines = response.strip().split("\n")
-    clean_output = "\n".join(lines[:12])
 
-    return clean_output
+# ---------- PLAN ----------
+def generate_plan(title, date):
+    steps = [
+        "Select core concept",
+        "Define central conflict",
+        "Design key scene setup",
+        "Develop character interaction",
+        "Finalize output"
+    ]
+
+    plan = f"\n{date} Plan:\n\n"
+    base_time = 18  # 6 PM
+
+    for i, step in enumerate(steps):
+        hour = base_time + (i * 10) // 60
+        minute = (i * 10) % 60
+        time_str = f"{hour}:{minute:02d} PM"
+        plan += f"{time_str} → {step} for \"{title}\"\n"
+
+    return plan
+
+
+# ---------- SCENE ----------
+def generate_scene(user_input, best_scene):
+    prompt = f"""
+You are a screenplay writer.
+
+Write a short ORIGINAL scene.
+
+STRICT RULES:
+- Theme must be: {user_input}
+- Scene must involve conflict
+- Keep it in a bar setting if applicable
+- Do NOT copy text
+- 10–12 lines only
+
+Reference scene:
+{best_scene}
+
+Now write the scene:
+"""
+
+    return llm.invoke(prompt)

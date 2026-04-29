@@ -1,34 +1,29 @@
 from agent.agent import run_agent
-from tools.formatter import format_output
+from rag.rag_pipeline import run_rag_generation
 
 
 def main():
-    print("\n🎬 Entertainment AI System (Agent Mode)")
-    print("Type 'exit' to quit.\n")
 
-    while True:
-        user_input = input("Enter your scene idea: ")
+    print("\n🎬 Entertainment AI System\n")
 
-        if user_input.lower() in ["exit", "quit"]:
-            print("Exiting...")
-            break
+    genre = input("Enter genre: ")
+    date = input("Enter date: ")
 
-        if not user_input.strip():
-            print("Please enter a valid prompt.\n")
-            continue
+    result = run_agent(genre, date)
 
-        try:
-            print("\n⚡ Generating...\n")
+    print("\n=== GENERATED TITLE ===")
+    print(result["title"])
 
-            result = run_agent(user_input)
-            result = format_output(result)
+    print("\n=== PLAN ===")
+    print(result["plan"])
 
-            print("=== GENERATED SCENE ===\n")
-            print(result)
-            print("\n" + "-" * 50 + "\n")
+    choice = input("\nGenerate scene? (yes/no): ")
 
-        except Exception as e:
-            print(f"Error: {str(e)}\n")
+    if choice.lower() == "yes":
+        scene = run_rag_generation(result["title"])
+
+        print("\n=== GENERATED SCENE ===\n")
+        print(scene)
 
 
 if __name__ == "__main__":
